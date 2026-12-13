@@ -80,9 +80,13 @@ function parseTw(it) {
   for (const lvl of [it.levelOne, it.levelTwo]) {
     for (const c of lvl || []) if (c?.name && !cats.includes(c.name)) cats.push(c.name);
   }
+  const rawName = cleanText(it.name || it.productName);
+  const altCodes = [...new Set((rawName.match(/\b\d{6}\b/g) || []).filter((c) => c !== code))];
+  const name = rawName.replace(/(\s*\/?\s*\b\d{6}\b)+\s*$/, '').trim();
   return {
     code,
-    name: cleanText(it.name || it.productName),
+    altCodes,
+    name,
     group: it._group,
     sex: cleanText(it.sex || it.gender),
     category: cats[0] || '',
@@ -110,7 +114,20 @@ async function fetchJpBatch(codes) {
   return json?.result?.items || [];
 }
 
-async function fetchJp(codes) {
+function toJp(item) {
+  const { jpPrice, jpOrigin } = pickJpPrice(item);
+  if (!jpPrice) return null;
+  return {
+    jpId: item.productId,
+    jpPrice,
+    jpOrigin,
+    jpName: item.name || '',
+    jpUrl: `https://www.uniqlo.com/jp/ja/products/${item.productId}/${item.priceGroup || '00'}`,
+  };
+}
+
+// 以 6 碼編號批次查詢日本官網，回傳 Map<6碼, 日本資料>
+async function lookupJpByIds(codes) {
   const map = new Map();
   for (let i = 0; i < codes.length; i += JP_BATCH) {
     const batch = codes.slice(i, i + JP_BATCH);
@@ -120,27 +137,61 @@ async function fetchJp(codes) {
     } catch (e) {
       console.warn(`  JP batch ${i} 失敗: ${e.message}`);
     }
-    if (i === 0 && items[0]) console.log('  JP 範例:', JSON.stringify({ id: items[0].productId, name: items[0].name, prices: items[0].prices }));
     for (const item of items) {
-      const m = /^E(\d{6})-(\d{3})$/.exec(item.productId || '');
-      if (!m) continue;
-      const { jpPrice, jpOrigin } = pickJpPrice(item);
-      if (!jpPrice) continue;
+      const m = /^E(\d{6})-\d{3}$/.exec(item.productId || '');
+      const jp = m && toJp(item);
+      if (!jp) continue;
       const prev = map.get(m[1]);
-      // 同款可能有多個 priceGroup，取最低價
-      if (!prev || jpPrice < prev.jpPrice) {
-        map.set(m[1], {
-          jpPrice,
-          jpOrigin,
-          jpName: item.name || '',
-          jpUrl: `https://www.uniqlo.com/jp/ja/products/${item.productId}/${item.priceGroup || '00'}`,
-        });
-      }
+      if (!prev || jp.jpPrice < prev.jpPrice) map.set(m[1], jp); // 多個 priceGroup 取最低價
     }
     console.log(`  JP ${Math.min(i + JP_BATCH, codes.length)}/${codes.length}，已對到 ${map.size}`);
-    await sleep(600 + Math.random() * 600);
+    await sleep(500 + Math.random() * 500);
   }
   return map;
+}
+
+// 日本官網搜尋台灣編號：日本常用舊編號販售同款，搜尋會連到對應商品
+async function searchJp(code) {
+  const url = `https://www.uniqlo.com/jp/api/commerce/v5/ja/products?q=${code}&limit=10&httpFailure=true`;
+  const json = await fetchJson(url, { headers: { Referer: 'https://www.uniqlo.com/jp/ja/' } });
+  const items = (json?.result?.items || []).filter((x) => /^E\d{6}-\d{3}$/.test(x.productId || ''));
+  const ids = new Set(items.map((x) => x.productId));
+  if (ids.size !== 1) return null; // 只接受唯一結果，避免對錯
+  const best = items.map(toJp).filter(Boolean).sort((a, b) => a.jpPrice - b.jpPrice)[0];
+  return best || null;
+}
+
+async function fetchJp(products) {
+  const result = new Map();
+  // 1. 同編號
+  const direct = await lookupJpByIds(products.map((p) => p.code));
+  for (const p of products) if (direct.has(p.code)) result.set(p.code, { ...direct.get(p.code), jpMatch: 'same' });
+  console.log(`同編號對到 ${result.size}`);
+
+  // 2. 台灣品名裡列出的其他編號
+  const pending = products.filter((p) => !result.has(p.code) && p.altCodes.length);
+  const alt = await lookupJpByIds([...new Set(pending.flatMap((p) => p.altCodes))]);
+  for (const p of pending) {
+    const hit = p.altCodes.map((c) => alt.get(c)).filter(Boolean).sort((a, b) => a.jpPrice - b.jpPrice)[0];
+    if (hit) result.set(p.code, { ...hit, jpMatch: 'alt' });
+  }
+  console.log(`加上其他編號後對到 ${result.size}`);
+
+  // 3. 用編號搜尋日本官網
+  const rest = products.filter((p) => !result.has(p.code));
+  let n = 0;
+  for (const p of rest) {
+    try {
+      const hit = await searchJp(p.code);
+      if (hit) result.set(p.code, { ...hit, jpMatch: 'search' });
+    } catch (e) {
+      console.warn(`  搜尋 ${p.code} 失敗: ${e.message}`);
+    }
+    if (++n % 50 === 0) console.log(`  搜尋 ${n}/${rest.length}，目前對到 ${result.size}`);
+    await sleep(300 + Math.random() * 300);
+  }
+  console.log(`加上搜尋後對到 ${result.size}`);
+  return result;
 }
 
 // ---------- 匯率 ----------
@@ -176,14 +227,14 @@ async function main() {
   if (twMap.size < 200) throw new Error('台灣商品數量過少，可能抓取失敗，不更新資料');
 
   console.log('抓取日本價格…');
-  const jpMap = await fetchJp([...twMap.keys()]);
+  const jpMap = await fetchJp([...twMap.values()]);
   console.log(`日本對到 ${jpMap.size} 款`);
   if (jpMap.size < twMap.size * 0.1) throw new Error('日本對到的商品太少，可能 API 有變，不更新資料');
 
   const rate = await fetchRate();
   console.log(`匯率 1 JPY = ${rate} TWD`);
 
-  const items = [...twMap.values()].map((p) => {
+  const items = [...twMap.values()].map(({ altCodes, ...p }) => {
     const jp = jpMap.get(p.code);
     if (!jp) return { ...p, jpPrice: null };
     const jpTwd = Math.round(jp.jpPrice * rate);

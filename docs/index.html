@@ -63,7 +63,7 @@
       <option value="twDesc">台灣價格 高→低</option>
     </select>
     <label class="chk"><input type="checkbox" id="taxfree"> 日本免稅（-10%）</label>
-    <label class="chk"><input type="checkbox" id="matched" checked> 只看日本有賣的</label>
+    <label class="chk"><input type="checkbox" id="matched"> 只看日本有賣的</label>
   </div>
 </div>
 <main class="wrap">
@@ -143,6 +143,7 @@ function card({ it, jp }) {
         <span class="lbl">台灣</span><a href="${esc(it.twUrl)}" target="_blank" rel="noopener">NT$${fmt(it.twPrice)}${twS}</a>
         <span class="lbl">日本</span>${jp ? `<a href="${esc(it.jpUrl)}" target="_blank" rel="noopener">¥${fmt(jp.yen)}${jpS} ≈ NT$${fmt(jp.twd)}</a>` : '<span>—</span>'}
       </div>
+      ${jp && it.jpMatch !== 'same' ? `<div class="code">日本販售編號 ${esc(it.jpId.slice(1, 7))}（${esc(it.jpName)}）</div>` : ''}
       ${verdict}
     </div>
   </article>`;
