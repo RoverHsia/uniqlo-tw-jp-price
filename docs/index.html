@@ -237,7 +237,8 @@ function applyList() {
     <div class="stat"><b>${m.length ? zhe(avgR) : '—'}</b><small>日本平均價格約台灣的</small></div>`;
 }
 
-const md = (ms) => { const d = new Date(ms - 1000 + 8 * 3600e3); // 截止時間多為隔天 00:00，往前 1 秒顯示當天 return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
+// 截止時間多為隔天 00:00，往前 1 秒顯示當天
+const md = (ms) => { const d = new Date(ms - 1000 + 8 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
 // 比例轉成「幾折」，例：0.65 → 6.5 折
 function zhe(r) { const z = Math.round(r * 20) / 2; return `${z % 1 ? z.toFixed(1) : z} 折`; }
 
