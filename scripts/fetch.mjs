@@ -13,7 +13,7 @@ const TW_CATEGORIES = [
   { code: 'all_baby', label: '嬰幼兒' },
 ];
 const TW_PAGE_SIZE = 100;
-const JP_BATCH = 40;
+const JP_BATCH = 30;
 
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -105,7 +105,7 @@ async function fetchJpBatch(codes) {
   const ids = codes.map((c) => `E${c}-000`).join(',');
   const url =
     `https://www.uniqlo.com/jp/api/commerce/v5/ja/products?productIds=${ids}` +
-    `&limit=${codes.length * 3}&httpFailure=true&imageRatio=3x4`;
+    `&limit=100&httpFailure=true&imageRatio=3x4`;
   const json = await fetchJson(url, { headers: { Referer: 'https://www.uniqlo.com/jp/ja/' } });
   return json?.result?.items || [];
 }
@@ -120,6 +120,7 @@ async function fetchJp(codes) {
     } catch (e) {
       console.warn(`  JP batch ${i} 失敗: ${e.message}`);
     }
+    if (i === 0 && items[0]) console.log('  JP 範例:', JSON.stringify({ id: items[0].productId, name: items[0].name, prices: items[0].prices }));
     for (const item of items) {
       const m = /^E(\d{6})-(\d{3})$/.exec(item.productId || '');
       if (!m) continue;
