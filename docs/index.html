@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UNIQLO 台日比價</title>
+<style>
+  :root { --red:#e60012; --ink:#1b1b1b; --mute:#6b6b6b; --line:#e6e6e6; --bg:#f6f6f4; --cheap:#0a7d3b; --dear:#c2410c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:20px 16px 12px; }
+  .wrap { max-width:1200px; margin:0 auto; }
+  h1 { margin:0 0 4px; font-size:22px; letter-spacing:.02em; }
+  h1 span { background:var(--red); color:#fff; padding:2px 8px; margin-right:6px; font-weight:800; }
+  .meta { color:var(--mute); font-size:13px; }
+  .stats { display:flex; gap:12px; flex-wrap:wrap; margin-top:14px; }
+  .stat { background:var(--bg); border-radius:8px; padding:8px 12px; min-width:120px; }
+  .stat b { display:block; font-size:20px; font-variant-numeric: tabular-nums; }
+  .stat small { color:var(--mute); }
+  .controls { position:sticky; top:0; z-index:5; background:#fff; border-bottom:1px solid var(--line); padding:10px 16px; }
+  .controls .wrap { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  input[type=search], select { font:inherit; font-size:14px; padding:8px 10px; border:1px solid #ccc; border-radius:6px; background:#fff; }
+  input[type=search] { flex:1 1 220px; }
+  label.chk { font-size:14px; display:flex; align-items:center; gap:4px; white-space:nowrap; }
+  main { padding:16px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px,1fr)); gap:12px; }
+  .card { background:#fff; border-radius:10px; overflow:hidden; display:flex; flex-direction:column; border:1px solid var(--line); }
+  .card img { width:100%; aspect-ratio:3/4; object-fit:cover; background:#eee; }
+  .body { padding:10px 12px 12px; display:flex; flex-direction:column; gap:6px; flex:1; }
+  .name { font-size:14px; line-height:1.35; margin:0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .code { font-size:11px; color:var(--mute); }
+  .prices { display:grid; grid-template-columns:auto 1fr; gap:2px 8px; font-size:13px; font-variant-numeric: tabular-nums; margin-top:auto; }
+  .prices a { color:inherit; text-decoration:none; } .prices a:hover { text-decoration:underline; }
+  .prices .lbl { color:var(--mute); }
+  .prices s { color:var(--mute); font-size:11px; margin-left:4px; }
+  .verdict { font-size:13px; font-weight:700; padding:6px 8px; border-radius:6px; text-align:center; }
+  .verdict.jp { background:#e8f5ec; color:var(--cheap); }
+  .verdict.tw { background:#fdeee6; color:var(--dear); }
+  .verdict.na { background:var(--bg); color:var(--mute); font-weight:400; }
+  .more { display:block; margin:20px auto; padding:10px 28px; font:inherit; border:1px solid var(--ink); background:#fff; border-radius:999px; cursor:pointer; }
+  footer { color:var(--mute); font-size:12px; text-align:center; padding:24px 16px 40px; line-height:1.7; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1><span>UNIQLO</span>台日比價</h1>
+    <div class="meta" id="meta">載入中…</div>
+    <div class="stats" id="stats"></div>
+  </div>
+</header>
+<div class="controls">
+  <div class="wrap">
+    <input type="search" id="q" placeholder="搜尋商品名稱或編號（例：搖粒絨、486172）">
+    <select id="group">
+      <option value="">全部</option><option>男裝</option><option>女裝</option><option>童裝</option><option>嬰幼兒</option>
+    </select>
+    <select id="sort">
+      <option value="diffDesc">日本最划算（價差大→小）</option>
+      <option value="diffAsc">台灣最划算</option>
+      <option value="saveDesc">可省金額最多</option>
+      <option value="twAsc">台灣價格 低→高</option>
+      <option value="twDesc">台灣價格 高→低</option>
+    </select>
+    <label class="chk"><input type="checkbox" id="taxfree"> 日本免稅（-10%）</label>
+    <label class="chk"><input type="checkbox" id="matched" checked> 只看日本有賣的</label>
+  </div>
+</div>
+<main class="wrap">
+  <div class="grid" id="grid"></div>
+  <button class="more" id="more" hidden>顯示更多</button>
+</main>
+<footer>
+  以台灣 UNIQLO 官網商品為準，用相同商品編號比對日本官網價格。價格皆為各官網標示售價（日本為含稅價），每週自動更新。<br>
+  匯率為更新當下的市場中間價，實際刷卡匯率與手續費會略有不同。日本免稅需單店同日消費滿 ¥5,000（未稅）並出示護照。
+</footer>
+<script>
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => n == null ? '—' : n.toLocaleString('zh-TW');
+let DATA = null, list = [], shown = 0;
+const PAGE = 60;
+
+function jpNow(it) {
+  if (it.jpPrice == null) return null;
+  const yen = $('taxfree').checked ? Math.round(it.jpPrice / 1.1) : it.jpPrice;
+  const twd = Math.round(yen * DATA.rate);
+  return { yen, twd, diff: (it.twPrice - twd) / twd * 100, save: it.twPrice - twd };
+}
+
+function apply() {
+  const q = $('q').value.trim().toLowerCase();
+  const g = $('group').value;
+  const only = $('matched').checked;
+  list = DATA.items
+    .map((it) => ({ it, jp: jpNow(it) }))
+    .filter(({ it, jp }) =>
+      (!g || it.group === g) &&
+      (!only || jp) &&
+      (!q || it.name.toLowerCase().includes(q) || it.code.includes(q)));
+  const s = $('sort').value;
+  const nz = (v, d) => v == null ? d : v;
+  const cmp = {
+    diffDesc: (a, b) => nz(b.jp?.diff, -1e9) - nz(a.jp?.diff, -1e9),
+    diffAsc: (a, b) => nz(a.jp?.diff, 1e9) - nz(b.jp?.diff, 1e9),
+    saveDesc: (a, b) => nz(b.jp?.save, -1e9) - nz(a.jp?.save, -1e9),
+    twAsc: (a, b) => a.it.twPrice - b.it.twPrice,
+    twDesc: (a, b) => b.it.twPrice - a.it.twPrice,
+  }[s];
+  list.sort(cmp);
+  shown = 0;
+  $('grid').innerHTML = '';
+  renderMore();
+  stats();
+}
+
+function stats() {
+  const m = list.filter((x) => x.jp);
+  const jpCheaper = m.filter((x) => x.jp.diff > 0).length;
+  const avg = m.length ? m.reduce((s, x) => s + x.jp.diff, 0) / m.length : 0;
+  $('stats').innerHTML = `
+    <div class="stat"><b>${fmt(list.length)}</b><small>符合條件商品</small></div>
+    <div class="stat"><b>${fmt(m.length)}</b><small>日本也有賣</small></div>
+    <div class="stat"><b>${m.length ? Math.round(jpCheaper / m.length * 100) : 0}%</b><small>日本比較便宜</small></div>
+    <div class="stat"><b>${avg >= 0 ? '+' : ''}${avg.toFixed(1)}%</b><small>台灣平均比日本貴</small></div>`;
+}
+
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])); }
+
+function card({ it, jp }) {
+  let verdict;
+  if (!jp) verdict = '<div class="verdict na">日本官網查無此款</div>';
+  else if (Math.abs(jp.diff) < 1) verdict = '<div class="verdict na">價格差不多</div>';
+  else if (jp.diff > 0) verdict = `<div class="verdict jp">日本便宜 ${jp.diff.toFixed(0)}%（省 NT$${fmt(jp.save)}）</div>`;
+  else verdict = `<div class="verdict tw">台灣便宜 ${(-jp.diff).toFixed(0)}%（省 NT$${fmt(-jp.save)}）</div>`;
+  const twS = it.twOrigin > it.twPrice ? `<s>${fmt(it.twOrigin)}</s>` : '';
+  const jpS = jp && it.jpOrigin > it.jpPrice ? `<s>¥${fmt(it.jpOrigin)}</s>` : '';
+  return `<article class="card">
+    <a href="${esc(it.twUrl)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(it.img)}" alt=""></a>
+    <div class="body">
+      <p class="name">${esc(it.name)}</p>
+      <div class="code">${esc(it.group)}${it.category ? ' · ' + esc(it.category) : ''} · ${it.code}</div>
+      <div class="prices">
+        <span class="lbl">台灣</span><a href="${esc(it.twUrl)}" target="_blank" rel="noopener">NT$${fmt(it.twPrice)}${twS}</a>
+        <span class="lbl">日本</span>${jp ? `<a href="${esc(it.jpUrl)}" target="_blank" rel="noopener">¥${fmt(jp.yen)}${jpS} ≈ NT$${fmt(jp.twd)}</a>` : '<span>—</span>'}
+      </div>
+      ${verdict}
+    </div>
+  </article>`;
+}
+
+function renderMore() {
+  const next = list.slice(shown, shown + PAGE);
+  $('grid').insertAdjacentHTML('beforeend', next.map(card).join(''));
+  shown += next.length;
+  $('more').hidden = shown >= list.length;
+}
+
+fetch('data.json', { cache: 'no-cache' })
+  .then((r) => r.json())
+  .then((d) => {
+    DATA = d;
+    const t = new Date(d.updatedAt).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', dateStyle: 'medium', timeStyle: 'short' });
+    $('meta').textContent = `更新時間 ${t}（台灣時間）· 匯率 1 日圓 = ${d.rate.toFixed(4)} 台幣 · 台灣 ${fmt(d.twCount)} 款，日本對到 ${fmt(d.matched)} 款`;
+    apply();
+  })
+  .catch(() => { $('meta').textContent = '資料尚未產生，請等待第一次自動更新。'; });
+
+['q', 'group', 'sort', 'taxfree', 'matched'].forEach((id) => $(id).addEventListener('input', apply));
+$('more').addEventListener('click', renderMore);
+</script>
+</body>
+</html>
