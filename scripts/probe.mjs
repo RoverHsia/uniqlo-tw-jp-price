@@ -1,0 +1,11 @@
+const H = { 'User-Agent': 'Mozilla/5.0 Chrome/131', Accept: 'application/json' };
+const r = await fetch('https://www.uniqlo.com/jp/api/commerce/v5/ja/products?flagCodes=discount&limit=50&httpFailure=true', { headers: H });
+const j = await r.json(); const items = j?.result?.items || [];
+console.log('N', items.length, 'KEYS', Object.keys(items[0] || {}).join(','));
+const promo = items.filter(i => i.prices?.promo && i.prices.promo.value < i.prices.base.value).slice(0, 3);
+for (const i of promo) console.log('PROMO', JSON.stringify({ id: i.productId, prices: i.prices, flags: i.flags, promoText: i.promoText, timesale: i.timesale, l: i.limitedOffer }).slice(0, 2500));
+const r2 = await fetch('https://www.uniqlo.com/jp/api/commerce/v5/ja/products?limit=100&httpFailure=true&q=期間限定', { headers: H });
+const j2 = await r2.json(); const it2 = (j2?.result?.items || []).filter(i => JSON.stringify(i.flags || {}).includes('imited') || (i.prices?.promo && i.prices.promo.value < i.prices.base.value)).slice(0, 3);
+for (const i of it2) console.log('Q', JSON.stringify({ id: i.productId, prices: i.prices, flags: i.flags }).slice(0, 2000));
+const all = new Set(); for (const i of [...items, ...(j2?.result?.items || [])]) for (const [k, v] of Object.entries(i.flags || {})) for (const f of (Array.isArray(v) ? v : [])) all.add(k + ':' + (f.code || JSON.stringify(f)) + ':' + (f.name || ''));
+console.log('FLAGS', [...all].join(' | '));
