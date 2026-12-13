@@ -2,8 +2,8 @@ name: 每週更新價格
 
 on:
   schedule:
-    # 每週一 台灣時間 09:00（UTC 01:00）
-    - cron: '0 1 * * 1'
+    # 每週二、週五 台灣時間 11:00（UTC 03:00）
+    - cron: '0 3 * * 2,5'
   workflow_dispatch:
 
 permissions:

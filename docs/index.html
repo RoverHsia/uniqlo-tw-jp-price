@@ -17,6 +17,8 @@
   nav.tabs { display:flex; gap:4px; overflow-x:auto; }
   nav.tabs a { text-decoration:none; font-weight:700; color:var(--mute); padding:18px 12px 16px; border-bottom:2px solid transparent; letter-spacing:.04em; }
   nav.tabs a.on { color:var(--ink); border-color:var(--ink); }
+  .hsearch { margin-left:auto; flex:0 1 280px; }
+  .hsearch input { width:100%; font:inherit; font-size:14px; padding:8px 14px; border:1px solid #ccc; border-radius:999px; }
   .meta { color:var(--mute); font-size:12px; padding:10px 0 0; }
   .search { margin:16px 0 8px; }
   .search input { width:100%; font:inherit; font-size:15px; padding:12px 18px; border:1px solid #ccc; border-radius:999px; }
@@ -58,6 +60,8 @@
   .prices .lbl { color:var(--mute); }
   .prices s { color:var(--mute); font-size:11px; margin-left:4px; }
   .ltdp { color:var(--red); font-weight:800; }
+  .low { font-size:11px; color:var(--mute); line-height:1.5; }
+  .lowtag { display:inline-block; font-size:10px; font-weight:700; color:var(--cheap); border:1px solid var(--cheap); border-radius:3px; padding:0 4px; margin-left:2px; }
   .ltdnote { font-size:12px; color:var(--red); font-weight:700; }
   .ltdtag { align-self:flex-start; font-size:11px; font-weight:800; color:#fff; background:var(--red); padding:2px 6px; border-radius:3px; }
   .verdict { font-size:13px; font-weight:700; padding:6px 8px; border-radius:6px; text-align:center; }
@@ -68,7 +72,7 @@
   .empty { color:var(--mute); padding:40px 0; text-align:center; }
   footer { color:var(--mute); font-size:12px; text-align:center; padding:24px 16px 40px; line-height:1.7; border-top:1px solid var(--line); margin-top:20px; }
   @media (max-width:600px) {
-    .bar { gap:10px; } .brand { font-size:15px; } nav.tabs a { padding:18px 8px 16px; font-size:14px; }
+    .bar { gap:10px; flex-wrap:wrap; height:auto; padding-top:8px; } .hsearch { flex:1 1 100%; margin:0 0 8px; } .brand { font-size:15px; } nav.tabs a { padding:18px 8px 16px; font-size:14px; }
     .tiles { grid-template-columns:repeat(3,1fr); gap:4px; } .tile .pic { width:88px; height:88px; } .tile .t { font-size:12px; }
     .grid { grid-template-columns:repeat(2,1fr); gap:8px; }
   }
@@ -79,12 +83,12 @@
   <div class="wrap bar">
     <a class="brand" href="#men"><span>UNIQLO</span>台日比價</a>
     <nav class="tabs" id="tabs"></nav>
+    <form class="hsearch" id="hsearch"><input type="search" id="hq" placeholder="搜尋全部商品（名稱或編號）"></form>
   </div>
 </header>
 <div class="wrap">
   <div class="meta" id="meta">載入中…</div>
   <section id="menu" hidden>
-    <div class="search"><input type="search" id="menuq" placeholder="搜尋商品名稱或編號，按 Enter（例：搖粒絨、486172）"></div>
     <div id="tiles"></div>
   </section>
   <section id="list" hidden>
@@ -92,7 +96,7 @@
     <h1 class="title" id="title"></h1>
     <div class="chips" id="chips"></div>
     <div class="controls">
-      <input type="search" id="q" placeholder="在此分類中搜尋">
+      <input type="search" id="q" placeholder="在目前清單中篩選">
       <select id="sort">
         <option value="diffDesc">日本折數最低</option>
         <option value="diffAsc">台灣最划算</option>
@@ -111,7 +115,7 @@
   </section>
 </div>
 <footer>
-  以台灣 UNIQLO 官網商品與分類為準，用相同商品編號比對日本官網價格。價格皆為各官網標示售價（日本為含稅價），每週自動更新。<br>
+  以台灣 UNIQLO 官網商品與分類為準，用相同商品編號比對日本官網價格。價格皆為各官網標示售價（日本為含稅價），每週二、五 11:00 自動更新，並保留每次的歷史價格。<br>
   匯率為更新當下的市場中間價，實際刷卡匯率與手續費會略有不同。日本免稅需單店同日消費滿 ¥5,000（未稅）並出示護照。
 </footer>
 <script>
@@ -141,11 +145,26 @@ const TYPE_ORDER = ['outer', 'tops', 'shirts', 'knit', 'bottoms', 'dresses', 'bo
 const SERIES = /(heattech|airism|ut-contents|collaboration|fleece|linen|uvcut|sport)/;
 const typeRank = (code) => { const tail = code.replace(/^all_[a-z]+-/, ''); const i = TYPE_ORDER.findIndex((t) => tail.startsWith(t)); return i < 0 ? 99 : i; };
 
-let DATA, CHILDREN = {}, list = [], shown = 0, route = {}, pendingQ = '';
+let DATA, CHILDREN = {}, list = [], shown = 0, route = {};
 const PAGE = 60;
 
-function inGroup(it, g) { return it.roots?.includes(g.root) || it.group === g.zh; }
+// 台灣官網會把「女裝/男女適穿」也放進男裝分類，這裡依商品性別再過濾一次
+const SEX_OK = {
+  all_men: ['男裝', '男裝/男女適穿', '男女適用', '男女適穿'],
+  all_women: ['女裝', '女裝/男女適穿', '男女適用', '男女適穿'],
+  all_kids: ['童裝', '男童', '女童', '男女適用'],
+  all_baby: ['嬰幼兒', '新生兒', '男女適用'],
+};
+function inGroup(it, g) {
+  if (!(it.roots?.includes(g.root) || it.group === g.zh)) return false;
+  return !it.sex || SEX_OK[g.root].includes(it.sex);
+}
+function searchAll(q) {
+  const k = q.trim().toLowerCase();
+  return k ? DATA.items.filter((it) => it.name.toLowerCase().includes(k) || it.code.includes(k) || (it.jpName || '').toLowerCase().includes(k)) : [];
+}
 function itemsIn(g, key) {
+  if (key === ':search') return searchAll(route.q || '');
   const base = DATA.items.filter((it) => inGroup(it, g));
   if (!key || key === ':all') return base;
   const sp = SPECIALS.find((s) => s.key === key);
@@ -156,12 +175,13 @@ const pickImg = (items) => (items.find((it) => it.img && it.jpPrice) || items.fi
 
 function parseHash() {
   const [g, k, sub] = decodeURIComponent(location.hash.slice(1)).split('/');
+  if (g === 'search') return { group: route.group || GROUPS[1], search: true, cat: ':search', q: [k, sub].filter(Boolean).join('/') };
   const group = GROUPS.find((x) => x.key === g) || GROUPS[1];
   return { group, cat: k || null, sub: sub || null };
 }
 
 function renderTabs() {
-  $('tabs').innerHTML = GROUPS.map((g) => `<a href="#${g.key}" class="${g === route.group ? 'on' : ''}">${g.label}</a>`).join('');
+  $('tabs').innerHTML = GROUPS.map((g) => `<a href="#${g.key}" class="${!route.search && g === route.group ? 'on' : ''}">${g.label}</a>`).join('');
 }
 
 function renderMenu() {
@@ -188,6 +208,12 @@ function renderMenu() {
 
 function renderListHead() {
   const g = route.group, key = route.cat;
+  if (route.search) {
+    $('crumb').innerHTML = `<a href="#${g.key}">回分類選單</a>`;
+    $('title').textContent = `搜尋「${route.q}」（全部商品）`;
+    $('chips').innerHTML = '';
+    return;
+  }
   const sp = SPECIALS.find((s) => s.key === key);
   const name = sp ? sp.name : DATA.catalog[key]?.n || key;
   $('crumb').innerHTML = `<a href="#${g.key}">${g.zh}分類</a> ／ ${esc(name)}`;
@@ -242,6 +268,17 @@ const md = (ms) => { const d = new Date(ms - 3 * 3600e3 + 8 * 3600e3); return `$
 // 比例轉成「幾折」，例：0.65 → 6.5 折
 function zhe(r) { const z = Math.round(r * 20) / 2; return `${z % 1 ? z.toFixed(1) : z} 折`; }
 
+// 歷史最低價
+function lowLine(it, jp) {
+  if (it.twLow == null) return '';
+  const many = (DATA.snapshots || 1) > 1;
+  const twAt = it.twPrice <= it.twLow, jpAt = jp && it.jpLow != null && it.jpPrice <= it.jpLow;
+  const parts = [`台灣 NT$${fmt(it.twLow)}${many && it.twLowDate ? `（${it.twLowDate.slice(5).replace('-', '/')}）` : ''}`];
+  if (jp && it.jpLow != null) parts.push(`日本 ¥${fmt(it.jpLow)}${many && it.jpLowDate ? `（${it.jpLowDate.slice(5).replace('-', '/')}）` : ''}`);
+  const tags = many ? [twAt ? '<span class="lowtag">台灣歷史最低</span>' : '', jpAt ? '<span class="lowtag">日本歷史最低</span>' : ''].join('') : '';
+  return `<div class="low">歷史最低：${parts.join(' · ')} ${tags}</div>`;
+}
+
 function card({ it, jp }) {
   let verdict;
   if (!jp) verdict = '<div class="verdict na">日本官網查無此款</div>';
@@ -265,6 +302,7 @@ function card({ it, jp }) {
         <span class="lbl">台灣</span><a href="${esc(it.twUrl)}" target="_blank" rel="noopener" class="${tL ? 'ltdp' : ''}">NT$${fmt(it.twPrice)}${twS}</a>
         <span class="lbl">日本</span>${jp ? `<a href="${esc(it.jpUrl)}" target="_blank" rel="noopener" class="${jL ? 'ltdp' : ''}">¥${fmt(jp.yen)}${jpS} ≈ NT$${fmt(jp.twd)}</a>` : '<span>—</span>'}
       </div>
+      ${lowLine(it, jp)}
       ${notes.join('')}
       ${jp && it.jpMatch !== 'same' ? `<div class="code">日本販售編號 ${esc(it.jpId.slice(1, 7))}（${esc(it.jpName)}）</div>` : ''}
       ${verdict}
@@ -287,8 +325,9 @@ function onRoute() {
   $('menu').hidden = isList;
   $('list').hidden = !isList;
   if (isList) {
-    if (pendingQ || prev.cat !== route.cat || prev.group !== route.group) {
-      $('q').value = pendingQ; pendingQ = '';
+    if (route.search) $('hq').value = route.q;
+    if (prev.cat !== route.cat || prev.group !== route.group || prev.q !== route.q) {
+      $('q').value = '';
       if (prev.cat !== route.cat) $('sort').value = route.cat.startsWith(':ltd') ? 'endAsc' : 'diffDesc';
     }
     renderListHead();
@@ -306,7 +345,7 @@ fetch('data.json', { cache: 'no-cache' })
     DATA.catalog = DATA.catalog || {};
     for (const [code, c] of Object.entries(DATA.catalog)) (CHILDREN[c.p] = CHILDREN[c.p] || []).push(code);
     const t = new Date(d.updatedAt).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', dateStyle: 'medium', timeStyle: 'short' });
-    $('meta').textContent = `更新 ${t}（台灣時間）· 1 日圓 = ${d.rate.toFixed(4)} 台幣 · 台灣 ${fmt(d.twCount)} 款，日本對到 ${fmt(d.matched)} 款`;
+    $('meta').textContent = `更新 ${t}（台灣時間，每週二、五 11:00 自動更新）· 歷史價格自 ${(d.historySince || '').replace(/-/g, '/')} 起記錄 · 1 日圓 = ${d.rate.toFixed(4)} 台幣 · 台灣 ${fmt(d.twCount)} 款，日本對到 ${fmt(d.matched)} 款`;
     onRoute();
   })
   .catch((e) => { console.error(e); $('meta').textContent = '資料尚未產生，請等待第一次自動更新。'; });
@@ -314,12 +353,10 @@ fetch('data.json', { cache: 'no-cache' })
 window.addEventListener('hashchange', onRoute);
 ['q', 'sort', 'taxfree', 'matched'].forEach((id) => $(id).addEventListener('input', applyList));
 $('more').addEventListener('click', renderMore);
-$('menuq').addEventListener('keydown', (e) => {
-  if (e.key !== 'Enter' || !e.target.value.trim()) return;
-  pendingQ = e.target.value.trim();
-  e.target.value = '';
-  const h = `#${route.group.key}/:all`;
-  if (location.hash === h) onRoute(); else location.hash = h;
+$('hsearch').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const q = $('hq').value.trim();
+  if (q) location.hash = `#search/${encodeURIComponent(q)}`;
 });
 </script>
 </body>

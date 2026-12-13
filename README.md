@@ -3,8 +3,8 @@
 以**台灣 UNIQLO 官網**的商品為準，用相同的 6 位數商品編號（例如 `486172` ↔ 日本 `E486172-000`）去比對**日本 UNIQLO 官網**價格，換算成台幣後算出價差。
 
 - 網站：`docs/index.html`（GitHub Pages，從 `main` 分支的 `/docs` 發布）
-- 資料：`docs/data.json`，每週一台灣時間 09:00 由 GitHub Actions 自動更新（`.github/workflows/update-prices.yml`），也可以在 Actions 頁面手動執行
-- 歷史：`docs/history/YYYY-MM-DD.json` 每次更新留一份精簡的價格紀錄
+- 資料：`docs/data.json`，每週二、週五台灣時間 11:00 由 GitHub Actions 自動更新（`.github/workflows/update-prices.yml`），也可以在 Actions 頁面手動執行
+- 歷史：`docs/history/YYYY-MM-DD.json` 每次更新留一份價格紀錄（台灣價、日本價），並據此算出每款商品的歷史最低價
 - 匯率：open.er-api.com（備援 fawazahmed0 currency-api）
 
 ## 本機執行

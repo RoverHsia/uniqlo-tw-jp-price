@@ -321,14 +321,38 @@ async function main() {
     return { ...p, ...jp, jpTwd, diffPct: Math.round(((p.twPrice - jpTwd) / jpTwd) * 1000) / 10 };
   });
 
+  // 歷史最低價：讀取過去每次更新的紀錄，加上這次的價格
+  const day = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+  fs.mkdirSync(HISTORY_DIR, { recursive: true });
+  const files = fs.readdirSync(HISTORY_DIR).filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f) && f !== `${day}.json`).sort();
+  const low = new Map(); // code -> { tw, twDate, jp, jpDate }
+  const take = (code, tw, jp, date) => {
+    const l = low.get(code) || {};
+    if (tw && (l.tw == null || tw < l.tw)) Object.assign(l, { tw, twDate: date });
+    if (jp && (l.jp == null || jp < l.jp)) Object.assign(l, { jp, jpDate: date });
+    low.set(code, l);
+  };
+  for (const f of files) {
+    try {
+      const h = JSON.parse(fs.readFileSync(path.join(HISTORY_DIR, f), 'utf8'));
+      for (const [code, [tw, jp]] of Object.entries(h.prices || {})) take(code, tw, jp, f.slice(0, 10));
+    } catch (e) {
+      console.warn(`  歷史檔 ${f} 讀取失敗: ${e.message}`);
+    }
+  }
+  for (const i of items) {
+    take(i.code, i.twPrice, i.jpPrice, day);
+    const l = low.get(i.code);
+    Object.assign(i, { twLow: l.tw, twLowDate: l.twDate, jpLow: l.jp ?? null, jpLowDate: l.jpDate ?? null });
+  }
+  const historySince = (files[0] || `${day}.json`).slice(0, 10);
+
   const updatedAt = new Date().toISOString();
-  const out = { updatedAt, rate, twCount: twMap.size, matched: jpMap.size, catalog: CATALOG, items };
+  const out = { updatedAt, historySince, snapshots: files.length + 1, rate, twCount: twMap.size, matched: jpMap.size, catalog: CATALOG, items };
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(out));
 
-  // 每週留一份精簡的價格紀錄
-  fs.mkdirSync(HISTORY_DIR, { recursive: true });
-  const day = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+  // 每次更新留一份精簡的價格紀錄（台灣價, 日本價）
   const slim = Object.fromEntries(items.map((i) => [i.code, [i.twPrice, i.jpPrice]]));
   fs.writeFileSync(path.join(HISTORY_DIR, `${day}.json`), JSON.stringify({ rate, prices: slim }));
   console.log(`完成：${items.length} 款，寫入 ${OUT}`);
