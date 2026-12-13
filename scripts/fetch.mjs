@@ -13,6 +13,7 @@ const TW_CATEGORIES = [
   { code: 'all_baby', label: '嬰幼兒' },
 ];
 const TW_PAGE_SIZE = 100;
+const CATALOG = {};
 const JP_BATCH = 30;
 
 const UA =
@@ -64,7 +65,7 @@ async function crawlTwCategory({ code, label }) {
   if (expected && items.length < expected * 0.95) {
     throw new Error(`TW ${label} 只抓到 ${items.length}/${expected}，資料不完整`);
   }
-  return items.map((it) => ({ ...it, _group: label }));
+  return items.map((it) => ({ ...it, _group: label, _root: code }));
 }
 
 const twImg = (p) => (!p ? '' : p.startsWith('http') ? p : `https://www.uniqlo.com/tw${p}`);
@@ -80,6 +81,27 @@ function parseTw(it) {
   for (const lvl of [it.levelOne, it.levelTwo]) {
     for (const c of lvl || []) if (c?.name && !cats.includes(c.name)) cats.push(c.name);
   }
+  // 台灣官網分類代碼（all_ 開頭為商品分類），並記錄到分類表
+  const roots = new Set([it._root]);
+  for (const c of it.topCategories || []) if (/^all_/.test(c.code || '')) roots.add(c.code);
+  const catCodes = new Set();
+  const feats = new Set();
+  for (const lvl of [it.levelOne, it.levelTwo]) {
+    for (const c of lvl || []) {
+      if (!c?.code) continue;
+      if (/^all_/.test(c.code)) {
+        catCodes.add(c.code);
+        if (!CATALOG[c.code]) CATALOG[c.code] = { n: cleanText(c.name), p: c.parentCode || null };
+      }
+      if (/^feature-sale/.test(c.code)) feats.add('sale');
+      if (/^feature-limited-offers/.test(c.code)) feats.add('limited');
+      if (/^feature-new/.test(c.code)) feats.add('new');
+    }
+  }
+  const ids = it.identity || [];
+  if (ids.includes('concessional_rate')) feats.add('sale');
+  if (ids.includes('time_doptimal') || (it.timeLimitedEnd && Date.now() <= it.timeLimitedEnd && Date.now() >= (it.timeLimitedBegin || 0))) feats.add('limited');
+  if (ids.includes('new_product') || it.isNew === 'Y') feats.add('new');
   const rawName = cleanText(it.name || it.productName);
   const altCodes = [...new Set((rawName.match(/\b\d{6}\b/g) || []).filter((c) => c !== code))];
   const name = rawName.replace(/(\s*\/?\s*\b\d{6}\b)+\s*$/, '').trim();
@@ -90,6 +112,9 @@ function parseTw(it) {
     group: it._group,
     sex: cleanText(it.sex || it.gender),
     category: cats[0] || '',
+    roots: [...roots],
+    cats: [...catCodes],
+    feats: [...feats],
     img: twImg(it.mainPic),
     twPrice: price,
     twOrigin: origin,
@@ -220,7 +245,11 @@ async function main() {
   for (const cat of TW_CATEGORIES) {
     for (const raw of await crawlTwCategory(cat)) {
       const p = parseTw(raw);
-      if (p && !twMap.has(p.code)) twMap.set(p.code, p);
+      if (!p) continue;
+      const prev = twMap.get(p.code);
+      if (!prev) twMap.set(p.code, p);
+      else
+        for (const k of ['roots', 'cats', 'feats']) prev[k] = [...new Set([...prev[k], ...p[k]])];
     }
   }
   console.log(`台灣共 ${twMap.size} 款`);
@@ -242,7 +271,7 @@ async function main() {
   });
 
   const updatedAt = new Date().toISOString();
-  const out = { updatedAt, rate, twCount: twMap.size, matched: jpMap.size, items };
+  const out = { updatedAt, rate, twCount: twMap.size, matched: jpMap.size, catalog: CATALOG, items };
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(out));
 
