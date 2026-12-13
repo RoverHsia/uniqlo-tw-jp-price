@@ -20,7 +20,9 @@
   .meta { color:var(--mute); font-size:12px; padding:10px 0 0; }
   .search { margin:16px 0 8px; }
   .search input { width:100%; font:inherit; font-size:15px; padding:12px 18px; border:1px solid #ccc; border-radius:999px; }
-  .tiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px,1fr)); gap:8px 12px; padding:16px 0 40px; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px,1fr)); gap:8px 12px; padding:12px 0 8px; }
+  h2.sec { font-size:15px; font-weight:800; margin:18px 0 0; padding-bottom:6px; border-bottom:1px solid var(--line); }
+  h2.sec.ltd { color:var(--red); border-color:var(--red); }
   .tile { text-decoration:none; display:flex; flex-direction:column; align-items:center; gap:8px; padding:10px 6px; border-radius:10px; text-align:center; }
   .tile:hover { background:var(--bg); }
   .tile .pic { width:110px; height:110px; border-radius:8px; overflow:hidden; display:flex; align-items:center; justify-content:center; background:var(--bg); }
@@ -55,6 +57,9 @@
   .prices a { text-decoration:none; } .prices a:hover { text-decoration:underline; }
   .prices .lbl { color:var(--mute); }
   .prices s { color:var(--mute); font-size:11px; margin-left:4px; }
+  .ltdp { color:var(--red); font-weight:800; }
+  .ltdnote { font-size:12px; color:var(--red); font-weight:700; }
+  .ltdtag { align-self:flex-start; font-size:11px; font-weight:800; color:#fff; background:var(--red); padding:2px 6px; border-radius:3px; }
   .verdict { font-size:13px; font-weight:700; padding:6px 8px; border-radius:6px; text-align:center; }
   .verdict.jp { background:#e8f5ec; color:var(--cheap); }
   .verdict.tw { background:#fdeee6; color:var(--dear); }
@@ -80,7 +85,7 @@
   <div class="meta" id="meta">載入中…</div>
   <section id="menu" hidden>
     <div class="search"><input type="search" id="menuq" placeholder="搜尋商品名稱或編號，按 Enter（例：搖粒絨、486172）"></div>
-    <div class="tiles" id="tiles"></div>
+    <div id="tiles"></div>
   </section>
   <section id="list" hidden>
     <div class="crumb" id="crumb"></div>
@@ -94,6 +99,7 @@
         <option value="saveDesc">可省金額最多</option>
         <option value="twAsc">台灣價格 低→高</option>
         <option value="twDesc">台灣價格 高→低</option>
+        <option value="endAsc">期間限定 最快截止</option>
       </select>
       <label class="chk"><input type="checkbox" id="taxfree"> 日本免稅（-10%）</label>
       <label class="chk"><input type="checkbox" id="matched"> 只看日本有賣的</label>
@@ -119,14 +125,22 @@ const GROUPS = [
   { key: 'baby', root: 'all_baby', label: 'BABY', zh: '嬰幼兒' },
 ];
 // 特別分類：用商品標記或品名判斷
+const twLtd = (it) => !!it.tlEnd || it.feats?.includes('limited');
+const jpLtd = (it) => it.jpLtdEnd != null;
 const SPECIALS = [
-  { key: ':limited', name: '期間限定', badge: '<div class="badge red">期間<br>限定</div>', test: (it) => it.feats?.includes('limited') },
-  { key: ':sale', name: '特價商品', badge: '<div class="badge red">SALE</div>', test: (it) => it.feats?.includes('sale') || it.twOrigin > it.twPrice },
-  { key: ':new', name: '新品', badge: '<div class="badge box">NEW</div>', test: (it) => it.feats?.includes('new') },
-  { key: ':ut', name: 'UT 印花T恤', badge: '<div class="badge ut">UT</div>', test: (it) => /(^|[^A-Za-z])UT([^A-Za-z]|$)/.test(it.name) },
-  { key: ':jpcheap', name: '日本買 7 折以下', badge: '<div class="badge box">日本<br>7折↓</div>', test: (it) => it.diffPct >= 42.8 },
-  { key: ':all', name: '全部商品', badge: '<div class="badge box">ALL</div>', test: () => true },
+  { key: ':ltd-tw', sec: 'ltd', name: '台灣期間限定', badge: '<div class="badge red">台灣<br>限定</div>', test: twLtd },
+  { key: ':ltd-jp', sec: 'ltd', name: '日本期間限定', badge: '<div class="badge red">日本<br>限定</div>', test: jpLtd },
+  { key: ':ltd-both', sec: 'ltd', name: '台日同時期間限定', badge: '<div class="badge red">台日<br>都限定</div>', test: (it) => twLtd(it) && jpLtd(it) },
+  { key: ':sale', sec: 'more', name: '特價商品', badge: '<div class="badge red">SALE</div>', test: (it) => it.feats?.includes('sale') || it.twOrigin > it.twPrice },
+  { key: ':new', sec: 'more', name: '新品', badge: '<div class="badge box">NEW</div>', test: (it) => it.feats?.includes('new') },
+  { key: ':jpcheap', sec: 'more', name: '日本買 7 折以下', badge: '<div class="badge box">日本<br>7折↓</div>', test: (it) => it.diffPct >= 42.8 },
+  { key: ':all', sec: 'more', name: '全部商品', badge: '<div class="badge box">ALL</div>', test: () => true },
 ];
+// 台灣官網分類代碼 → 商品類別（依順序）或系列
+const TYPE_ORDER = ['outer', 'tops', 'shirts', 'knit', 'bottoms', 'dresses', 'boys', 'girls', 'toddler', 'newborn', 'inner-wear', 'lounge', 'room', 'accessories', 'accesories', 'maternity'];
+const SERIES = /(heattech|airism|ut-contents|collaboration|fleece|linen|uvcut|sport)/;
+const typeRank = (code) => { const tail = code.replace(/^all_[a-z]+-/, ''); const i = TYPE_ORDER.findIndex((t) => tail.startsWith(t)); return i < 0 ? 99 : i; };
+
 let DATA, CHILDREN = {}, list = [], shown = 0, route = {}, pendingQ = '';
 const PAGE = 60;
 
@@ -152,20 +166,24 @@ function renderTabs() {
 
 function renderMenu() {
   const g = route.group;
-  const kids = (CHILDREN[g.root] || [])
-    .map((code) => ({ code, items: itemsIn(g, code) }))
-    .filter((x) => x.items.length)
-    .sort((a, b) => b.items.length - a.items.length);
   const tile = (href, pic, name, n) => `<a class="tile" href="${href}"><div class="pic">${pic}</div><div class="t">${esc(name)}</div><div class="c">${n} 款</div></a>`;
-  let html = kids.map(({ code, items }) => {
+  const catTile = ({ code, items }) => {
     const img = pickImg(items);
     return tile(`#${g.key}/${code}`, img ? `<img loading="lazy" src="${esc(img)}" alt="">` : '', DATA.catalog[code].n, items.length);
-  }).join('');
-  html += SPECIALS.map((s) => {
+  };
+  const spTiles = (sec) => SPECIALS.filter((s) => s.sec === sec).map((s) => {
     const n = itemsIn(g, s.key).length;
     return n ? tile(`#${g.key}/${s.key}`, s.badge, s.name, n) : '';
   }).join('');
-  $('tiles').innerHTML = html || '<div class="empty">此分類目前沒有商品</div>';
+  const kids = (CHILDREN[g.root] || []).map((code) => ({ code, items: itemsIn(g, code) })).filter((x) => x.items.length);
+  const types = kids.filter((k) => !SERIES.test(k.code)).sort((a, b) => typeRank(a.code) - typeRank(b.code) || b.items.length - a.items.length);
+  const series = kids.filter((k) => SERIES.test(k.code)).sort((a, b) => b.items.length - a.items.length);
+  const sec = (title, html, cls = '') => html ? `<h2 class="sec ${cls}">${title}</h2><div class="tiles">${html}</div>` : '';
+  $('tiles').innerHTML =
+    (sec('期間限定', spTiles('ltd'), 'ltd') +
+    sec('商品類別', types.map(catTile).join('')) +
+    sec('系列', series.map(catTile).join('')) +
+    sec('特價・新品・其他', spTiles('more'))) || '<div class="empty">此分類目前沒有商品</div>';
 }
 
 function renderListHead() {
@@ -188,6 +206,7 @@ function jpNow(it) {
   return { yen, twd, diff: (it.twPrice - twd) / twd * 100, save: it.twPrice - twd };
 }
 
+const endOf = (it) => Math.min(it.tlEnd || 9e15, it.jpLtdEnd || 9e15);
 function applyList() {
   const q = $('q').value.trim().toLowerCase();
   const only = $('matched').checked;
@@ -201,6 +220,7 @@ function applyList() {
     saveDesc: (a, b) => nz(b.jp?.save, -1e9) - nz(a.jp?.save, -1e9),
     twAsc: (a, b) => a.it.twPrice - b.it.twPrice,
     twDesc: (a, b) => b.it.twPrice - a.it.twPrice,
+    endAsc: (a, b) => endOf(a.it) - endOf(b.it),
   }[$('sort').value];
   list.sort(cmp);
   shown = 0;
@@ -217,6 +237,7 @@ function applyList() {
     <div class="stat"><b>${m.length ? zhe(avgR) : '—'}</b><small>日本平均價格約台灣的</small></div>`;
 }
 
+const md = (ms) => { const d = new Date(ms + 8 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
 // 比例轉成「幾折」，例：0.65 → 6.5 折
 function zhe(r) { const z = Math.round(r * 20) / 2; return `${z % 1 ? z.toFixed(1) : z} 折`; }
 
@@ -228,15 +249,22 @@ function card({ it, jp }) {
   else verdict = `<div class="verdict tw">台灣買約 ${zhe(it.twPrice / jp.twd)}（省 NT$${fmt(-jp.save)}）</div>`;
   const twS = it.twOrigin > it.twPrice ? `<s>${fmt(it.twOrigin)}</s>` : '';
   const jpS = jp && it.jpOrigin > it.jpPrice ? `<s>¥${fmt(it.jpOrigin)}</s>` : '';
+  const tL = twLtd(it), jL = jp && jpLtd(it);
+  const notes = [];
+  if (tL && jL) notes.push('<div class="ltdtag">台日同時期間限定</div>');
+  if (tL) notes.push(`<div class="ltdnote">台灣${it.tlEnd ? `截至 ${md(it.tlEnd)} ` : ''}限定價格</div>`);
+  if (jL) notes.push(`<div class="ltdnote">日本${it.jpLtdEnd ? `截至 ${md(it.jpLtdEnd)} ` : ''}期間限定價格</div>`);
+  if (jp && !jL && it.jpSale) notes.push('<div class="code">日本降價中</div>');
   return `<article class="card">
     <a href="${esc(it.twUrl)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(it.img)}" alt=""></a>
     <div class="body">
       <p class="name">${esc(it.name)}</p>
       <div class="code">${esc(it.category)} · ${it.code}</div>
       <div class="prices">
-        <span class="lbl">台灣</span><a href="${esc(it.twUrl)}" target="_blank" rel="noopener">NT$${fmt(it.twPrice)}${twS}</a>
-        <span class="lbl">日本</span>${jp ? `<a href="${esc(it.jpUrl)}" target="_blank" rel="noopener">¥${fmt(jp.yen)}${jpS} ≈ NT$${fmt(jp.twd)}</a>` : '<span>—</span>'}
+        <span class="lbl">台灣</span><a href="${esc(it.twUrl)}" target="_blank" rel="noopener" class="${tL ? 'ltdp' : ''}">NT$${fmt(it.twPrice)}${twS}</a>
+        <span class="lbl">日本</span>${jp ? `<a href="${esc(it.jpUrl)}" target="_blank" rel="noopener" class="${jL ? 'ltdp' : ''}">¥${fmt(jp.yen)}${jpS} ≈ NT$${fmt(jp.twd)}</a>` : '<span>—</span>'}
       </div>
+      ${notes.join('')}
       ${jp && it.jpMatch !== 'same' ? `<div class="code">日本販售編號 ${esc(it.jpId.slice(1, 7))}（${esc(it.jpName)}）</div>` : ''}
       ${verdict}
     </div>
@@ -258,7 +286,10 @@ function onRoute() {
   $('menu').hidden = isList;
   $('list').hidden = !isList;
   if (isList) {
-    if (pendingQ || prev.cat !== route.cat || prev.group !== route.group) { $('q').value = pendingQ; pendingQ = ''; }
+    if (pendingQ || prev.cat !== route.cat || prev.group !== route.group) {
+      $('q').value = pendingQ; pendingQ = '';
+      if (prev.cat !== route.cat) $('sort').value = route.cat.startsWith(':ltd') ? 'endAsc' : 'diffDesc';
+    }
     renderListHead();
     applyList();
   } else {

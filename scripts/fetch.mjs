@@ -78,8 +78,8 @@ function parseTw(it) {
   const origin = Number(it.originPrice) || price;
   if (!price) return null;
   const cats = [];
-  for (const lvl of [it.levelOne, it.levelTwo]) {
-    for (const c of lvl || []) if (c?.name && !cats.includes(c.name)) cats.push(c.name);
+  for (const lvl of [it.levelTwo, it.levelOne]) {
+    for (const c of lvl || []) if (c?.name && /^all_/.test(c.code || '') && !cats.includes(c.name)) cats.push(cleanText(c.name));
   }
   // 台灣官網分類代碼（all_ 開頭為商品分類），並記錄到分類表
   const roots = new Set([it._root]);
@@ -112,6 +112,7 @@ function parseTw(it) {
     group: it._group,
     sex: cleanText(it.sex || it.gender),
     category: cats[0] || '',
+    tlEnd: feats.has('limited') && it.timeLimitedEnd && it.timeLimitedEnd > Date.now() ? it.timeLimitedEnd : null,
     roots: [...roots],
     cats: [...catCodes],
     feats: [...feats],
@@ -147,6 +148,7 @@ function toJp(item) {
     jpPrice,
     jpOrigin,
     jpName: item.name || '',
+    jpPg: item.priceGroup || '00',
     jpUrl: `https://www.uniqlo.com/jp/ja/products/${item.productId}/${item.priceGroup || '00'}`,
   };
 }
@@ -219,6 +221,34 @@ async function fetchJp(products) {
   return result;
 }
 
+// 日本期間限定（limitedOffer）與值下げ（discount）商品清單
+async function fetchJpFlag(flag) {
+  const ids = new Set();
+  for (let offset = 0; offset < 5000; offset += 100) {
+    const json = await fetchJson(
+      `https://www.uniqlo.com/jp/api/commerce/v5/ja/products?flagCodes=${flag}&limit=100&offset=${offset}&httpFailure=true`,
+      { headers: { Referer: 'https://www.uniqlo.com/jp/ja/' } },
+    );
+    const items = json?.result?.items || [];
+    for (const i of items) ids.add(`${i.productId}/${i.priceGroup}`);
+    const total = json?.result?.pagination?.total || 0;
+    if (!items.length || offset + 100 >= total) break;
+    await sleep(500);
+  }
+  console.log(`  日本 ${flag}: ${ids.size} 款`);
+  return ids;
+}
+
+// 從日本商品詳細頁取期間限定截止時間（秒）
+async function fetchJpLimitedEnd(productId, priceGroup) {
+  const json = await fetchJson(
+    `https://www.uniqlo.com/jp/api/commerce/v5/ja/products/${productId}/price-groups/${priceGroup}/details?httpFailure=true`,
+    { headers: { Referer: 'https://www.uniqlo.com/jp/ja/' } },
+  );
+  const m = JSON.stringify(json?.result || {}).match(/"code":"limitedOffer"[^{}]*"effectiveTime":\{[^}]*"end":(\d+)/);
+  return m ? Number(m[1]) * 1000 : null;
+}
+
 // ---------- 匯率 ----------
 async function fetchRate() {
   const sources = [
@@ -260,12 +290,33 @@ async function main() {
   console.log(`日本對到 ${jpMap.size} 款`);
   if (jpMap.size < twMap.size * 0.1) throw new Error('日本對到的商品太少，可能 API 有變，不更新資料');
 
+  // 日本期間限定與降價標記
+  try {
+    const limited = await fetchJpFlag('limitedOffer');
+    const discount = await fetchJpFlag('discount');
+    for (const jp of jpMap.values()) {
+      const key = `${jp.jpId}/${jp.jpPg}`;
+      if (discount.has(key)) jp.jpSale = true;
+      if (limited.has(key)) {
+        try {
+          jp.jpLtdEnd = (await fetchJpLimitedEnd(jp.jpId, jp.jpPg)) || 0;
+        } catch (e) {
+          jp.jpLtdEnd = 0;
+        }
+        await sleep(300);
+      }
+    }
+  } catch (e) {
+    console.warn(`日本期間限定資料失敗（略過）: ${e.message}`);
+  }
+
   const rate = await fetchRate();
   console.log(`匯率 1 JPY = ${rate} TWD`);
 
   const items = [...twMap.values()].map(({ altCodes, ...p }) => {
     const jp = jpMap.get(p.code);
     if (!jp) return { ...p, jpPrice: null };
+    delete jp.jpPg;
     const jpTwd = Math.round(jp.jpPrice * rate);
     return { ...p, ...jp, jpTwd, diffPct: Math.round(((p.twPrice - jpTwd) / jpTwd) * 1000) / 10 };
   });
