@@ -1,0 +1,10 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -sSL -A "Mozilla/5.0" https://rate.bot.com.tw/xrt/flcsv/0/day | head -c 1500 | cat -A | head -8
+          echo; echo ----
+          curl -sSL -A "Mozilla/5.0" "https://rate.bot.com.tw/xrt?Lang=zh-TW" | grep -n -A 12 "JPY" | head -40
