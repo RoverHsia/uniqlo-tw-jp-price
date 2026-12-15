@@ -116,7 +116,7 @@
 </div>
 <footer>
   以台灣 UNIQLO 官網商品與分類為準，用相同商品編號比對日本官網價格。價格皆為各官網標示售價（日本為含稅價），每週二、五 11:00 自動更新，並保留每次的歷史價格。<br>
-  匯率為更新當下的市場中間價，實際刷卡匯率與手續費會略有不同。日本免稅需單店同日消費滿 ¥5,000（未稅）並出示護照。
+  匯率採用臺灣銀行牌告的日圓「即期賣出」匯率（更新當下），實際刷卡匯率與手續費會略有不同。日本免稅需單店同日消費滿 ¥5,000（未稅）並出示護照。
 </footer>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -345,7 +345,7 @@ fetch('data.json', { cache: 'no-cache' })
     DATA.catalog = DATA.catalog || {};
     for (const [code, c] of Object.entries(DATA.catalog)) (CHILDREN[c.p] = CHILDREN[c.p] || []).push(code);
     const t = new Date(d.updatedAt).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', dateStyle: 'medium', timeStyle: 'short' });
-    $('meta').textContent = `更新 ${t}（台灣時間，每週二、五 11:00 自動更新）· 歷史價格自 ${(d.historySince || '').replace(/-/g, '/')} 起記錄 · 1 日圓 = ${d.rate.toFixed(4)} 台幣 · 台灣 ${fmt(d.twCount)} 款，日本對到 ${fmt(d.matched)} 款`;
+    $('meta').textContent = `更新 ${t}（台灣時間，每週二、五 11:00 自動更新）· 歷史價格自 ${(d.historySince || '').replace(/-/g, '/')} 起記錄 · 1 日圓 = ${d.rate.toFixed(4)} 台幣（${d.rateSource || '市場匯率'}） · 台灣 ${fmt(d.twCount)} 款，日本對到 ${fmt(d.matched)} 款`;
     onRoute();
   })
   .catch((e) => { console.error(e); $('meta').textContent = '資料尚未產生，請等待第一次自動更新。'; });
