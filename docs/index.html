@@ -19,6 +19,10 @@
   nav.tabs a.on { color:var(--ink); border-color:var(--ink); }
   .hsearch { margin-left:auto; flex:0 1 280px; }
   .hsearch input { width:100%; font:inherit; font-size:14px; padding:8px 14px; border:1px solid #ccc; border-radius:999px; }
+  .ratebox { font-size:13px; padding:8px 0 0; display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .ratebox input { width:90px; font:inherit; padding:4px 6px; border:1px solid #ccc; border-radius:6px; }
+  .ratebox button { font:inherit; font-size:12px; padding:3px 10px; border:1px solid #ccc; border-radius:999px; background:#fff; cursor:pointer; }
+  #ratehint { color:var(--mute); }
   .meta { color:var(--mute); font-size:12px; padding:10px 0 0; }
   .search { margin:16px 0 8px; }
   .search input { width:100%; font:inherit; font-size:15px; padding:12px 18px; border:1px solid #ccc; border-radius:999px; }
@@ -88,6 +92,13 @@
 </header>
 <div class="wrap">
   <div class="meta" id="meta">載入中…</div>
+  <div class="ratebox">
+    匯率 1 日圓 =
+    <input type="number" id="rate" step="0.0001" min="0.1" max="0.5" inputmode="decimal"> 台幣
+    <span id="ratehint"></span>
+    <a href="https://rate.bot.com.tw/xrt?Lang=zh-TW" target="_blank" rel="noopener">查台銀即期匯率</a>
+    <button type="button" id="ratereset" hidden>改回自動匯率</button>
+  </div>
   <section id="menu" hidden>
     <div id="tiles"></div>
   </section>
@@ -116,7 +127,7 @@
 </div>
 <footer>
   以台灣 UNIQLO 官網商品與分類為準，用相同商品編號比對日本官網價格。價格皆為各官網標示售價（日本為含稅價），每週二、五 11:00 自動更新，並保留每次的歷史價格。<br>
-  匯率採用臺灣銀行牌告的日圓「即期賣出」匯率（更新當下），實際刷卡匯率與手續費會略有不同。日本免稅需單店同日消費滿 ¥5,000（未稅）並出示護照。
+  匯率預設為更新當下的市場中間價；可在上方填入臺灣銀行日圓「即期賣出」匯率，所有價格會依你填的匯率重算。實際刷卡匯率與手續費會略有不同。日本免稅需單店同日消費滿 ¥5,000（未稅）並出示護照。
 </footer>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -137,7 +148,7 @@ const SPECIALS = [
   { key: ':ltd-both', sec: 'ltd', name: '台日同時期間限定', badge: '<div class="badge red">台日<br>都限定</div>', test: (it) => twLtd(it) && jpLtd(it) },
   { key: ':sale', sec: 'more', name: '特價商品', badge: '<div class="badge red">SALE</div>', test: (it) => it.feats?.includes('sale') || it.twOrigin > it.twPrice },
   { key: ':new', sec: 'more', name: '新品', badge: '<div class="badge box">NEW</div>', test: (it) => it.feats?.includes('new') },
-  { key: ':jpcheap', sec: 'more', name: '日本買 7 折以下', badge: '<div class="badge box">日本<br>7折↓</div>', test: (it) => it.diffPct >= 42.8 },
+  { key: ':jpcheap', sec: 'more', name: '日本買 7 折以下', badge: '<div class="badge box">日本<br>7折↓</div>', test: (it) => it.jpPrice != null && (it.jpPrice * RATE) / it.twPrice <= 0.7 },
   { key: ':all', sec: 'more', name: '全部商品', badge: '<div class="badge box">ALL</div>', test: () => true },
 ];
 // 台灣官網分類代碼 → 商品類別（依順序）或系列
@@ -145,6 +156,17 @@ const TYPE_ORDER = ['outer', 'tops', 'shirts', 'knit', 'bottoms', 'dresses', 'bo
 const SERIES = /(heattech|airism|ut-contents|collaboration|fleece|linen|uvcut|sport)/;
 const typeRank = (code) => { const tail = code.replace(/^all_[a-z]+-/, ''); const i = TYPE_ORDER.findIndex((t) => tail.startsWith(t)); return i < 0 ? 99 : i; };
 
+// 匯率：使用者自己填的台銀即期匯率（存在瀏覽器）優先，否則用自動抓的匯率
+let RATE = 0;
+const RATE_KEY = 'uq-rate-jpy';
+function setupRate() {
+  const saved = Number(localStorage.getItem(RATE_KEY));
+  const manual = saved > 0.1 && saved < 0.5;
+  RATE = manual ? saved : DATA.rate;
+  $('rate').value = RATE.toFixed(4);
+  $('ratehint').textContent = manual ? '（你填的台銀即期賣出匯率）' : `（自動：${DATA.rateSource || '市場匯率'}）`;
+  $('ratereset').hidden = !manual;
+}
 let DATA, CHILDREN = {}, list = [], shown = 0, route = {};
 const PAGE = 60;
 
@@ -228,7 +250,7 @@ function renderListHead() {
 function jpNow(it) {
   if (it.jpPrice == null) return null;
   const yen = $('taxfree').checked ? Math.round(it.jpPrice / 1.1) : it.jpPrice;
-  const twd = Math.round(yen * DATA.rate);
+  const twd = Math.round(yen * RATE);
   return { yen, twd, diff: (it.twPrice - twd) / twd * 100, save: it.twPrice - twd };
 }
 
@@ -345,7 +367,8 @@ fetch('data.json', { cache: 'no-cache' })
     DATA.catalog = DATA.catalog || {};
     for (const [code, c] of Object.entries(DATA.catalog)) (CHILDREN[c.p] = CHILDREN[c.p] || []).push(code);
     const t = new Date(d.updatedAt).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', dateStyle: 'medium', timeStyle: 'short' });
-    $('meta').textContent = `更新 ${t}（台灣時間，每週二、五 11:00 自動更新）· 歷史價格自 ${(d.historySince || '').replace(/-/g, '/')} 起記錄 · 1 日圓 = ${d.rate.toFixed(4)} 台幣（${d.rateSource || '市場匯率'}） · 台灣 ${fmt(d.twCount)} 款，日本對到 ${fmt(d.matched)} 款`;
+    $('meta').textContent = `更新 ${t}（台灣時間，每週二、五 11:00 自動更新）· 歷史價格自 ${(d.historySince || '').replace(/-/g, '/')} 起記錄 · 台灣 ${fmt(d.twCount)} 款，日本對到 ${fmt(d.matched)} 款`;
+    setupRate();
     onRoute();
   })
   .catch((e) => { console.error(e); $('meta').textContent = '資料尚未產生，請等待第一次自動更新。'; });
@@ -353,6 +376,13 @@ fetch('data.json', { cache: 'no-cache' })
 window.addEventListener('hashchange', onRoute);
 ['q', 'sort', 'taxfree', 'matched'].forEach((id) => $(id).addEventListener('input', applyList));
 $('more').addEventListener('click', renderMore);
+$('rate').addEventListener('change', () => {
+  const v = Number($('rate').value);
+  if (v > 0.1 && v < 0.5) localStorage.setItem(RATE_KEY, String(v));
+  setupRate();
+  onRoute();
+});
+$('ratereset').addEventListener('click', () => { localStorage.removeItem(RATE_KEY); setupRate(); onRoute(); });
 $('hsearch').addEventListener('submit', (e) => {
   e.preventDefault();
   const q = $('hq').value.trim();

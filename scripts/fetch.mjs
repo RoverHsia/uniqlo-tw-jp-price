@@ -250,29 +250,13 @@ async function fetchJpLimitedEnd(productId, priceGroup) {
 }
 
 // ---------- 匯率 ----------
-// 臺灣銀行牌告匯率（日圓 JPY「本行賣出・即期」），https://rate.bot.com.tw/xrt?Lang=zh-TW
 let RATE_INFO = {};
-async function fetchBotRate() {
-  const res = await fetch('https://rate.bot.com.tw/xrt/flcsv/0/day', { headers: { 'User-Agent': UA } });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const text = (await res.text()).replace(/^﻿/, '');
-  const rows = text.trim().split(/\r?\n/).map((l) => l.split(',').map((x) => x.trim()));
-  const head = rows[0];
-  const row = rows.find((r) => r[0] === 'JPY');
-  if (!row) throw new Error('CSV 找不到 JPY');
-  // 欄位：幣別, 匯率(本行買入), 現金, 即期, 遠期…, 匯率(本行賣出), 現金, 即期, 遠期…
-  const sellIdx = head.findIndex((h, i) => i > 1 && h.includes('匯率'));
-  const spotSellIdx = head.findIndex((h, i) => i > sellIdx && h.includes('即期'));
-  const spotSell = Number(row[spotSellIdx]);
-  console.log(`  台銀 CSV 標題: ${head.slice(0, 14).join('|')}`);
-  console.log(`  台銀 JPY 列: ${row.slice(0, 14).join('|')} → 即期賣出 ${spotSell}`);
-  return spotSell;
-}
 
 async function fetchRate() {
   const sources = [
-    ['臺灣銀行 日圓即期賣出匯率', fetchBotRate],
-    ['open.er-api.com 市場中間價（台銀取不到時的備援）', async () => (await fetchJson('https://open.er-api.com/v6/latest/JPY')).rates.TWD],
+    // 臺灣銀行網站有防機器人驗證，排程無法讀取，所以自動匯率用市場中間價；網頁上可自行填入台銀匯率
+    ['市場中間價', async () => (await fetchJson('https://open.er-api.com/v6/latest/JPY')).rates.TWD],
+    ['市場中間價', async () => (await fetchJson('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/jpy.json')).jpy.twd],
   ];
   for (const [name, fn] of sources) {
     try {
