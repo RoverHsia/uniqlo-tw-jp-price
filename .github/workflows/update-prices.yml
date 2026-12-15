@@ -2,8 +2,12 @@ name: 每週更新價格
 
 on:
   schedule:
-    # 每週二、週五 台灣時間 11:00（UTC 03:00）
-    - cron: '0 3 * * 2,5'
+    # 每週二、週五 台灣時間 11:00（UTC 03:00）。
+    # GitHub 的排程在整點最容易被延遲或略過，所以用 11:07 為主，
+    # 並在 12:37、15:07 各補一次；當天已更新過就自動跳過。
+    - cron: '7 3 * * 2,5'
+    - cron: '37 4 * * 2,5'
+    - cron: '7 7 * * 2,5'
   workflow_dispatch:
 
 permissions:
@@ -22,9 +26,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: 檢查今天是否已更新
+        id: check
+        run: |
+          today=$(TZ=Asia/Taipei date +%F)
+          if [ "${{ github.event_name }}" = "schedule" ] && [ -f "docs/history/$today.json" ]; then
+            echo "今天（$today）已更新過，略過"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: 抓取台灣與日本價格
+        if: steps.check.outputs.skip != 'true'
         run: node scripts/fetch.mjs
       - name: 提交更新後的資料
+        if: steps.check.outputs.skip != 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
