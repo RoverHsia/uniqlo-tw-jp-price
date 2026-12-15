@@ -5,6 +5,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          curl -sSL -A "Mozilla/5.0" https://rate.bot.com.tw/xrt/flcsv/0/day | head -c 1500 | cat -A | head -8
-          echo; echo ----
-          curl -sSL -A "Mozilla/5.0" "https://rate.bot.com.tw/xrt?Lang=zh-TW" | grep -n -A 12 "JPY" | head -40
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+          for u in https://rate.bot.com.tw/xrt/flcsv/0/day https://rate.bot.com.tw/xrt/fltxt/0/day "https://rate.bot.com.tw/xrt/quote/day/JPY"; do
+            echo "== $u"
+            curl -sSL -A "$UA" -H "Accept: text/html,application/xhtml+xml,*/*" -H "Accept-Language: zh-TW,zh;q=0.9" -H "Referer: https://rate.bot.com.tw/xrt?Lang=zh-TW" -c /tmp/cj -b /tmp/cj "$u" | head -c 600; echo
+          done
