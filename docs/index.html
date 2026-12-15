@@ -49,32 +49,49 @@
   .stat { background:var(--bg); border-radius:8px; padding:8px 12px; min-width:110px; }
   .stat b { display:block; font-size:19px; font-variant-numeric: tabular-nums; }
   .stat small { color:var(--mute); font-size:12px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px,1fr)); gap:12px; padding-bottom:12px; }
-  .card { background:#fff; border-radius:10px; overflow:hidden; display:flex; flex-direction:column; border:1px solid var(--line); }
-  .card img { width:100%; aspect-ratio:3/4; object-fit:cover; background:#eee; display:block; }
-  .body { padding:10px 12px 12px; display:flex; flex-direction:column; gap:6px; flex:1; }
-  .name { font-size:14px; line-height:1.35; margin:0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-  .code { font-size:11px; color:var(--mute); }
-  .prices { display:grid; grid-template-columns:auto 1fr; gap:2px 8px; font-size:13px; font-variant-numeric: tabular-nums; margin-top:auto; }
-  .prices a { text-decoration:none; } .prices a:hover { text-decoration:underline; }
-  .prices .lbl { color:var(--mute); }
-  .prices s { color:var(--mute); font-size:11px; margin-left:4px; }
-  .ltdp { color:var(--red); font-weight:800; }
-  .low { font-size:11px; color:var(--mute); line-height:1.5; }
-  .lowtag { display:inline-block; font-size:10px; font-weight:700; color:var(--cheap); border:1px solid var(--cheap); border-radius:3px; padding:0 4px; margin-left:2px; }
-  .ltdnote { font-size:12px; color:var(--red); font-weight:700; }
-  .ltdtag { align-self:flex-start; font-size:11px; font-weight:800; color:#fff; background:var(--red); padding:2px 6px; border-radius:3px; }
-  .verdict { font-size:13px; font-weight:700; padding:6px 8px; border-radius:6px; text-align:center; }
-  .verdict.jp { background:#e8f5ec; color:var(--cheap); }
-  .verdict.tw { background:#fdeee6; color:var(--dear); }
+  /* 商品卡：用 subgrid 讓同一排卡片的每一區塊高度對齊 */
+  :root { --tw:#1f5fbf; --tw-bg:#eaf1fc; --jp:#a34d00; --jp-bg:#fdf0e1; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px,1fr)); gap:14px 12px; padding-bottom:12px; }
+  .card { display:grid; grid-row:span 5; grid-template-rows:subgrid; row-gap:0; background:#fff; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .card .pic { position:relative; display:block; }
+  .card .pic img { width:100%; aspect-ratio:3/4; object-fit:cover; background:#eee; display:block; }
+  .card .ribbon { position:absolute; left:8px; top:8px; display:flex; flex-direction:column; gap:4px; align-items:flex-start; }
+  .card .ribbon span { background:var(--red); color:#fff; font-size:11px; font-weight:800; padding:3px 7px; border-radius:3px; }
+  .head { padding:10px 12px 6px; }
+  .name { font-size:14px; font-weight:600; line-height:1.4; margin:0; height:2.8em; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .code { font-size:11px; color:var(--mute); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row { margin:0 12px; padding:7px 0; border-top:1px dashed var(--line); font-variant-numeric:tabular-nums; }
+  .line { display:flex; align-items:baseline; gap:6px; flex-wrap:wrap; }
+  .flag { flex:none; font-size:11px; font-weight:800; padding:2px 6px; border-radius:3px; color:#fff; position:relative; top:-1px; }
+  .row.tw .flag { background:var(--tw); }
+  .row.jp .flag { background:var(--jp); }
+  .price { font-size:17px; font-weight:700; text-decoration:none; }
+  .row.tw .price { color:var(--tw); }
+  .row.jp .price { color:var(--jp); }
+  .price.sale { color:var(--red) !important; font-weight:900; }
+  .price:hover { text-decoration:underline; }
+  .line s { color:var(--mute); font-size:12px; }
+  .conv { font-size:12px; color:var(--mute); }
+  .sub { font-size:11px; color:var(--mute); line-height:1.5; margin-top:3px; }
+  .sub .red { color:var(--red); font-weight:700; }
+  .lowtag { display:inline-block; font-size:10px; font-weight:700; color:var(--cheap); border:1px solid var(--cheap); border-radius:3px; padding:0 4px; }
+  .na { color:var(--mute); font-size:13px; }
+  .verdict { margin:6px 12px 12px; font-size:13px; font-weight:700; padding:8px; border-radius:6px; text-align:center; align-self:end; }
+  .verdict.jp { background:var(--jp-bg); color:var(--jp); }
+  .verdict.tw { background:var(--tw-bg); color:var(--tw); }
   .verdict.na { background:var(--bg); color:var(--mute); font-weight:400; }
+  .legend { display:flex; gap:12px; font-size:12px; color:var(--mute); align-items:center; flex-wrap:wrap; margin:0 0 10px; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
   .more { display:block; margin:16px auto 8px; padding:10px 28px; font:inherit; border:1px solid var(--ink); background:#fff; border-radius:999px; cursor:pointer; }
   .empty { color:var(--mute); padding:40px 0; text-align:center; }
   footer { color:var(--mute); font-size:12px; text-align:center; padding:24px 16px 40px; line-height:1.7; border-top:1px solid var(--line); margin-top:20px; }
   @media (max-width:600px) {
     .bar { gap:10px; flex-wrap:wrap; height:auto; padding-top:8px; } .hsearch { flex:1 1 100%; margin:0 0 8px; } .brand { font-size:15px; } nav.tabs a { padding:18px 8px 16px; font-size:14px; }
     .tiles { grid-template-columns:repeat(3,1fr); gap:4px; } .tile .pic { width:88px; height:88px; } .tile .t { font-size:12px; }
-    .grid { grid-template-columns:repeat(2,1fr); gap:8px; }
+    .grid { grid-template-columns:repeat(2,1fr); gap:10px 8px; }
+    .head { padding:8px 8px 4px; } .row { margin:0 8px; } .verdict { margin:6px 8px 8px; font-size:12px; padding:6px 4px; }
+    .price { font-size:15px; }
+    .stats { display:grid; grid-template-columns:repeat(2,1fr); } .stat { min-width:0; }
   }
 </style>
 </head>
@@ -109,6 +126,7 @@
       <label class="chk"><input type="checkbox" id="matched"> 只看日本有賣的</label>
     </div>
     <div class="stats" id="stats"></div>
+    <div class="legend"><span><i style="background:var(--tw)"></i>台灣價格</span><span><i style="background:var(--jp)"></i>日本價格</span><span><i style="background:var(--red)"></i>紅字＝特價／期間限定</span></div>
     <div class="grid" id="grid"></div>
     <div class="empty" id="empty" hidden>沒有符合的商品</div>
     <button class="more" id="more" hidden>顯示更多</button>
@@ -268,45 +286,56 @@ const md = (ms) => { const d = new Date(ms - 3 * 3600e3 + 8 * 3600e3); return `$
 // 比例轉成「幾折」，例：0.65 → 6.5 折
 function zhe(r) { const z = Math.round(r * 20) / 2; return `${z % 1 ? z.toFixed(1) : z} 折`; }
 
-// 歷史最低價
-function lowLine(it, jp) {
-  if (it.twLow == null) return '';
-  const many = (DATA.snapshots || 1) > 1;
-  const twAt = it.twPrice <= it.twLow, jpAt = jp && it.jpLow != null && it.jpPrice <= it.jpLow;
-  const parts = [`台灣 NT$${fmt(it.twLow)}${many && it.twLowDate ? `（${it.twLowDate.slice(5).replace('-', '/')}）` : ''}`];
-  if (jp && it.jpLow != null) parts.push(`日本 ¥${fmt(it.jpLow)}${many && it.jpLowDate ? `（${it.jpLowDate.slice(5).replace('-', '/')}）` : ''}`);
-  const tags = many ? [twAt ? '<span class="lowtag">台灣歷史最低</span>' : '', jpAt ? '<span class="lowtag">日本歷史最低</span>' : ''].join('') : '';
-  return `<div class="low">歷史最低：${parts.join(' · ')} ${tags}</div>`;
+const day = (d) => d ? d.slice(5).replace('-', '/') : '';
+// 歷史最低：目前價格比過去最低高時，顯示最低價；剛好降到最低時加標籤
+function lowNote(now, low, high, lowDate, unit) {
+  if (low == null || high == null || high <= low) return '';
+  if (now <= low) return '<span class="lowtag">歷史最低價</span>';
+  return `歷史最低 ${unit}${fmt(low)}（${day(lowDate)}）`;
 }
 
 function card({ it, jp }) {
-  let verdict;
-  if (!jp) verdict = '<div class="verdict na">日本官網查無此款</div>';
-  else if (Math.abs(jp.diff) < 1) verdict = '<div class="verdict na">價格差不多</div>';
-  else if (jp.diff > 0) verdict = `<div class="verdict jp">日本買約 ${zhe(jp.twd / it.twPrice)}（省 NT$${fmt(jp.save)}）</div>`;
-  else verdict = `<div class="verdict tw">台灣買約 ${zhe(it.twPrice / jp.twd)}（省 NT$${fmt(-jp.save)}）</div>`;
-  const twS = it.twOrigin > it.twPrice ? `<s>${fmt(it.twOrigin)}</s>` : '';
-  const jpS = jp && it.jpOrigin > it.jpPrice ? `<s>¥${fmt(it.jpOrigin)}</s>` : '';
-  const tL = twLtd(it), jL = jp && jpLtd(it);
-  const notes = [];
-  if (tL && jL) notes.push('<div class="ltdtag">台日同時期間限定</div>');
-  if (tL) notes.push(`<div class="ltdnote">台灣${it.tlEnd ? `截至 ${md(it.tlEnd)} ` : ''}限定價格</div>`);
-  if (jL) notes.push(`<div class="ltdnote">日本${it.jpLtdEnd ? `截至 ${md(it.jpLtdEnd)} ` : ''}期間限定價格</div>`);
-  if (jp && !jL && it.jpSale) notes.push('<div class="code">日本降價中</div>');
+  const tL = twLtd(it), jL = !!jp && jpLtd(it);
+  const twSale = tL || it.twOrigin > it.twPrice || it.feats?.includes('sale');
+  const jpSale = jL || (jp && (it.jpSale || it.jpOrigin > it.jpPrice));
+  const ribbon = [];
+  if (tL && jL) ribbon.push('台日同時期間限定');
+  else if (tL) ribbon.push('台灣期間限定');
+  else if (jL) ribbon.push('日本期間限定');
+
+  const twSub = [
+    tL ? `<span class="red">${it.tlEnd ? `截至 ${md(it.tlEnd)} ` : ''}限定價格</span>` : (twSale ? '<span class="red">特價中</span>' : ''),
+    lowNote(it.twPrice, it.twLow, it.twHigh, it.twLowDate, 'NT$'),
+  ].filter(Boolean).join(' · ');
+  const twRow = `<div class="row tw">
+      <div class="line"><span class="flag">台灣</span><a class="price ${twSale ? 'sale' : ''}" href="${esc(it.twUrl)}" target="_blank" rel="noopener">NT$${fmt(it.twPrice)}</a>${it.twOrigin > it.twPrice ? `<s>NT$${fmt(it.twOrigin)}</s>` : ''}</div>
+      ${twSub ? `<div class="sub">${twSub}</div>` : ''}
+    </div>`;
+
+  let jpRow, verdict;
+  if (!jp) {
+    jpRow = `<div class="row jp"><div class="line"><span class="flag">日本</span><span class="na">日本官網查無此款</span></div></div>`;
+    verdict = '<div class="verdict na">無法比較</div>';
+  } else {
+    const jpSub = [
+      jL ? `<span class="red">${it.jpLtdEnd ? `截至 ${md(it.jpLtdEnd)} ` : ''}期間限定價格</span>` : (jpSale ? '<span class="red">降價中</span>' : ''),
+      lowNote(it.jpPrice, it.jpLow, it.jpHigh, it.jpLowDate, '¥'),
+      it.jpMatch !== 'same' ? `日本編號 ${esc(it.jpId.slice(1, 7))}` : '',
+    ].filter(Boolean).join(' · ');
+    jpRow = `<div class="row jp">
+      <div class="line"><span class="flag">日本</span><a class="price ${jpSale ? 'sale' : ''}" href="${esc(it.jpUrl)}" target="_blank" rel="noopener" title="${esc(it.jpName)}">¥${fmt(jp.yen)}</a>${it.jpOrigin > it.jpPrice ? `<s>¥${fmt(it.jpOrigin)}</s>` : ''}<span class="conv">≈ NT$${fmt(jp.twd)}</span></div>
+      ${jpSub ? `<div class="sub">${jpSub}</div>` : ''}
+    </div>`;
+    if (Math.abs(jp.diff) < 1) verdict = '<div class="verdict na">兩邊價格差不多</div>';
+    else if (jp.diff > 0) verdict = `<div class="verdict jp">日本買約 ${zhe(jp.twd / it.twPrice)}・省 NT$${fmt(jp.save)}</div>`;
+    else verdict = `<div class="verdict tw">台灣買約 ${zhe(it.twPrice / jp.twd)}・省 NT$${fmt(-jp.save)}</div>`;
+  }
   return `<article class="card">
-    <a href="${esc(it.twUrl)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(it.img)}" alt=""></a>
-    <div class="body">
-      <p class="name">${esc(it.name)}</p>
-      <div class="code">${esc(it.category)} · ${it.code}</div>
-      <div class="prices">
-        <span class="lbl">台灣</span><a href="${esc(it.twUrl)}" target="_blank" rel="noopener" class="${tL ? 'ltdp' : ''}">NT$${fmt(it.twPrice)}${twS}</a>
-        <span class="lbl">日本</span>${jp ? `<a href="${esc(it.jpUrl)}" target="_blank" rel="noopener" class="${jL ? 'ltdp' : ''}">¥${fmt(jp.yen)}${jpS} ≈ NT$${fmt(jp.twd)}</a>` : '<span>—</span>'}
-      </div>
-      ${lowLine(it, jp)}
-      ${notes.join('')}
-      ${jp && it.jpMatch !== 'same' ? `<div class="code">日本販售編號 ${esc(it.jpId.slice(1, 7))}（${esc(it.jpName)}）</div>` : ''}
-      ${verdict}
-    </div>
+    <a class="pic" href="${esc(it.twUrl)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(it.img)}" alt="">${ribbon.length ? `<div class="ribbon">${ribbon.map((r) => `<span>${r}</span>`).join('')}</div>` : ''}</a>
+    <div class="head"><p class="name">${esc(it.name)}</p><div class="code">${esc(it.category)} · ${it.code}</div></div>
+    ${twRow}
+    ${jpRow}
+    ${verdict}
   </article>`;
 }
 

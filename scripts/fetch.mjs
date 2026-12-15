@@ -335,6 +335,8 @@ async function main() {
     const l = low.get(code) || {};
     if (tw && (l.tw == null || tw < l.tw)) Object.assign(l, { tw, twDate: date });
     if (jp && (l.jp == null || jp < l.jp)) Object.assign(l, { jp, jpDate: date });
+    if (tw && (l.twHigh == null || tw > l.twHigh)) l.twHigh = tw;
+    if (jp && (l.jpHigh == null || jp > l.jpHigh)) l.jpHigh = jp;
     low.set(code, l);
   };
   for (const f of files) {
@@ -348,7 +350,7 @@ async function main() {
   for (const i of items) {
     take(i.code, i.twPrice, i.jpPrice, day);
     const l = low.get(i.code);
-    Object.assign(i, { twLow: l.tw, twLowDate: l.twDate, jpLow: l.jp ?? null, jpLowDate: l.jpDate ?? null });
+    Object.assign(i, { twLow: l.tw, twLowDate: l.twDate, jpLow: l.jp ?? null, jpLowDate: l.jpDate ?? null, twHigh: l.twHigh, jpHigh: l.jpHigh ?? null });
   }
   const historySince = (files[0] || `${day}.json`).slice(0, 10);
 
